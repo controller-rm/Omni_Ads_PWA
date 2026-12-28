@@ -1,16 +1,32 @@
-# Omni Ads V4.1 — atualização de análises e relatórios
+# Omni Ads V4.1.2 — lançamento diário curto
 
 ## Subir no GitHub
 
-No repositório atual controller-rm/Omni_Ads_PWA, branch main, envie estes quatro arquivos para a raiz:
+No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos para a raiz, todos juntos:
+- fundo-oficial.jpg (novo)
 - index.html (substituir)
 - app.js (substituir)
-- reports.js (novo)
 - sw.js (substituir)
+- LEIA-ME.md (substituir)
 
-NÃO substitua config.js, CNAME, model.js, store.js (já corrigido no GitHub) ou imagens oficiais. Este pacote parte do código publicado em ads.espacoomni.com.br, conferido em 28/12/2026. Nenhuma alteração de OAuth ou planilha é necessária.
+Os demais arquivos não mudaram. O CNAME do GitHub já está correto; não envie CNAME.txt. Nenhuma alteração de OAuth ou planilha é necessária.
 
-Aguarde o GitHub Pages concluir a publicação e abra o site. A barra lateral deve mostrar OMNI ADS · V4.1. Os recursos foram versionados na URL e o PWA atualiza seu cache. Se uma versão antiga ainda aparecer, feche as abas e atualize com Ctrl+F5, ou teste em uma janela anônima. 
+Aguarde o GitHub Pages concluir a publicação e abra o site. A barra lateral deve mostrar OMNI ADS · V4.1.2. Se a versão antiga ainda aparecer, use Ctrl+F5.
+
+## O que mudou na V4.1.2
+
+- Novo lançamento mostra só o essencial: campanha, data, investimento, etapas do destino, vendas e novos clientes, com receita e resultado calculados na hora.
+- Preço praticado, receita com desconto, sessões realizadas, vendas posteriores e observação ficam em "Mais detalhes", que abre sozinho ao editar um registro que use esses campos.
+- Investimento começa em branco e é obrigatório; informe 0 se não houve gasto.
+- Cálculos, planilha e relatórios não mudaram.
+
+## O que mudou na V4.1.1
+
+- Celular: a página cabe na largura da tela, inclusive o login.
+- Imagem de fundo: fundo-oficial.png era pedido pelo programa, mas não existia. Agora é fundo-oficial.jpg, gerado de espaco-omni-marcadagua.png. Sem ele o cache do aplicativo não era instalado.
+- PDF da Visão geral: o valor de Receita atribuída voltou a aparecer.
+- Formulários: pedem confirmação antes de descartar dados digitados. Se a sessão Google expirar ao salvar, os campos são mantidos e aparece o botão Reconectar ao Google.
+- Acabamento: orçamento estourado em vermelho, "Nova campanha", subtítulo por tela, ícones SVG e rodapé do formulário.
 
 ## Campos de lançamento
 
@@ -25,7 +41,7 @@ Aguarde o GitHub Pages concluir a publicação e abra o site. A barra lateral de
 - Os filtros se aplicam aos dados exportados. O orçamento por campanha é total de toda a campanha, tal como na tela; o relatório explica essa exceção. A evolução diária em Excel e PDF contém todo o período, enquanto o gráfico de tela apresenta os últimos 12 dias registrados.
 - Não há transferência de dados a terceiros para exportar.
 
-## Validação
+## Validação da V4.1
 
 Testes locais por simulação do DOM, com o exemplo de investimento 72 / receita 54 / saldo -18 / ROAS 0,75 / ROI -25% / CAC 72, passaram. As quatro visualizações, campos explicativos, filtros e os arquivos XLSX foram verificados; XLSX lido por openpyxl, incluindo data e valores numéricos. Sintaxe JavaScript verificada. 
 

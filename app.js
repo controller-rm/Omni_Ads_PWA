@@ -52,7 +52,7 @@ function render(){
  let days=grouped(rows,'data').sort((a,b)=>a[0].localeCompare(b[0])).slice(-12),max=Math.max(1,...days.flatMap(([d,rs])=>[sum(rs,'investimento'),sum(rs,'revenue')]));
  $('chart').innerHTML=days.length?days.map(([d,rs])=>{let a=sum(rs,'revenue'),b=sum(rs,'investimento');return '<div class="bar-col"><div class="bar-pair"><div class="bar" title="Receita: '+brl(a)+'" style="height:'+100*a/max+'%"></div><div class="bar cost" title="Investimento: '+brl(b)+'" style="height:'+100*b/max+'%"></div></div><div class="bar-label">'+esc(d.slice(8)+'/'+d.slice(5,7))+'</div></div>'}).join(''):'<div class="empty">Cadastre um lançamento para visualizar o gráfico.</div>';
  $('printDaily').innerHTML=table(['Data','Investimento','Receita atribuída','Resultado após mídia','ROAS'],grouped(rows,'data').sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).map(([d,rs])=>{const t=stats(rs);return [esc(String(d).split('-').reverse().join('/')),brl(t.spend),brl(t.revenue),brl(t.result),mult(t.roas)]}));
- $('budgets').innerHTML=table(['Campanha','Previsto total','Realizado total','Saldo','Execução'],data.Campanhas.filter(c=>!$('filterCampaign').value||c.id===$('filterCampaign').value).map(c=>{const r=base.filter(x=>x.campanhaId===c.id),spent=sum(r,'investimento'),budget=n(c.orcamento),p=rate(spent,budget);return [esc(c.nome),known(c.orcamento)?brl(budget):'—',brl(spent),known(c.orcamento)?brl(budget-spent):'—',pct(p)+'<div class="budget-progress"><i style="width:'+Math.min(100,(p||0)*100)+'%"></i></div>']}));
+ $('budgets').innerHTML=table(['Campanha','Previsto total','Realizado total','Saldo','Execução'],data.Campanhas.filter(c=>!$('filterCampaign').value||c.id===$('filterCampaign').value).map(c=>{const r=base.filter(x=>x.campanhaId===c.id),spent=sum(r,'investimento'),budget=n(c.orcamento),p=rate(spent,budget);return [esc(c.nome),known(c.orcamento)?brl(budget):'—',brl(spent),known(c.orcamento)?(budget-spent<0?'<b class="negative">'+brl(budget-spent)+'</b>':brl(budget-spent)):'—',pct(p)+'<div class="budget-progress"><i'+((p||0)>1?' class="over"':'')+' style="width:'+Math.min(100,(p||0)*100)+'%"></i></div>']}));
  $('campaignTable').innerHTML=table(['Campanha','Canal','Destino','Objetivo','Produto','Preço oferta','Orçamento','Status','Ações'],data.Campanhas.map(c=>[esc(c.nome),esc(c.canal),esc(c.destino||'A configurar'),esc(c.objetivo),esc(product(c.produtoId)?.nome||'—'),known(c.precoOferta)?brl(c.precoOferta):'—',known(c.orcamento)?brl(c.orcamento):'—','<span class="tag">'+esc(c.status)+'</span>',btns('Campanhas',c.id)]));
  $('productTable').innerHTML=table(['Produto','Tipo','Preço referência','Status','Ações'],data.Produtos.map(p=>[esc(p.nome),esc(p.tipo),brl(p.preco),esc(p.status),btns('Produtos',p.id)]));
  $('entryTable').innerHTML=table(['Data','Campanha / produto','Destino','Investimento','Conversão','Preço histórico','Receita oferta','Vendas posteriores (R$)','Receita total','Ações'],[...rows].sort((a,b)=>String(b.data).localeCompare(String(a.data))).map(r=>[esc(String(r.data).split('-').reverse().join('/')),esc(r.campaign)+'<br><span class="mini">'+esc(r.product)+'</span>',esc(r.route),brl(r.investimento),num(r.conversion),known(r.precoUnitario)?brl(r.precoUnitario):'—',known(r.initial)?brl(r.initial)+(known(r.receitaEfetiva)?'':'<br><span class="mini">Calculada</span>'):'—',known(r.additional)?brl(r.additional):'—',brl(r.revenue),btns('Lancamentos',r.id)]));
@@ -69,7 +69,7 @@ const group=t=>'<div class="group-label">'+esc(t)+'</div>';
 const fv=k=>$('f_'+k)?.value??'';
 function openForm(tab,id=''){
  if(busy||!sessionReady)return;clearErrors();formTab=tab;original=data[tab].find(r=>r.id===id)||null;draftId=id||uuid();snapshot=null;
- const r=original||{};let title={Campanhas:'campanha',Produtos:'produto',Lancamentos:'lançamento'}[tab];$('modalTitle').textContent=(original?'Editar ':'Novo ')+title;
+ const r=original||{};let title={Campanhas:'campanha',Produtos:'produto',Lancamentos:'lançamento'}[tab];$('modalTitle').textContent=(original?'Editar ':tab==='Campanhas'?'Nova ':'Novo ')+title;
  let html='';
  if(tab==='Produtos')html=field('nome','Nome do produto ou serviço','text',r.nome,'required maxlength="160"')+sel('tipo','Tipo',choices(['Sessão','Plano terapêutico','Produto digital','Curso','Serviço','Outro'],r.tipo),r.tipo||'Sessão')+numeric('preco','Preço de referência (R$)',r.preco??0,false,true)+sel('status','Status',choices(['Ativo','Inativo']),r.status||'Ativo');
  if(tab==='Campanhas'){
@@ -81,16 +81,16 @@ function openForm(tab,id=''){
   }else{
    const eligible=data.Campanhas.filter(c=>M.routes.includes(c.destino)&&M.goals.includes(c.objetivo)&&c.status!=='Encerrada'&&(['Captação de leads','Agendamento'].includes(c.objetivo)||(c.produtoId&&known(c.precoOferta))));
    if(!original&&!eligible.length){switchTab('campaigns');error('Cadastre ou complete uma campanha com destino e objetivo antes de lançar.','notice');return}
-   html=field('data','Data','date',r.data||day(),'required')+ (original?'<div class="field"><label>Campanha histórica</label><input value="'+esc(r.campanhaHistorica||campaign(r.campanhaId)?.nome)+'" disabled></div>':sel('campanhaId','Campanha',eligible.map(c=>[c.id,c.nome]),eligible.some(c=>c.id===$('filterCampaign').value)?$('filterCampaign').value:eligible[0].id))+numeric('investimento','Investimento (R$)',r.investimento??0,false,true)+'<div id="entryDynamic" class="full form-grid" style="margin:0"></div>';
+   html=(original?'<div class="field"><label>Campanha histórica</label><input value="'+esc(r.campanhaHistorica||campaign(r.campanhaId)?.nome)+'" disabled></div>':sel('campanhaId','Campanha',eligible.map(c=>[c.id,c.nome]),eligible.some(c=>c.id===$('filterCampaign').value)?$('filterCampaign').value:eligible[0].id))+field('data','Data','date',r.data||day(),'required')+numeric('investimento','Investimento (R$)',r.investimento??'',false,true).replace('Não informado','0,00')+'<div id="entryDynamic" class="full form-grid" style="margin:0"></div>';
   }
  }
- $('formFields').innerHTML=html;$('modalBack').classList.add('open');
+ $('formFields').innerHTML=html;$('formFields').classList.toggle('entry-form',tab==='Lancamentos'&&(!original||M.isNew(r)));$('modalBack').classList.add('open');
  if(tab==='Campanhas')$('f_produtoId').onchange=()=>{let p=product(fv('produtoId'));if(p)$('f_precoOferta').value=p.preco};
  if(tab==='Lancamentos'&&(!original||M.isNew(r))){
   if(!original)$('f_campanhaId').onchange=()=>dynamic({});
   dynamic(r);
  }
- $('formFields').querySelector('input:not([disabled]),select')?.focus();
+ formStart=formState();$('formFields').querySelector('input:not([disabled]),select')?.focus();
 }
 function dynamic(r){
  let c=campaign(fv('campanhaId')),p=product(c?.produtoId);
@@ -101,9 +101,46 @@ function dynamic(r){
  if(goal==='Agendamento')stageFields.push(['sessoes','Sessões agendadas']);
  if(goal==='Venda de sessões'||goal==='Agendamento')stageFields.push(['sessoesRealizadas','Sessões realizadas']);
  let sale=goal!=='Captação de leads'&&goal!=='Agendamento';
- $('entryDynamic').innerHTML='<div class="hint-box"><b>'+esc(route)+' · '+esc(goal)+'</b><br>'+esc(snapshot.produtoHistorico||'Sem produto vinculado')+'<br>Campos vazios representam métricas não informadas.</div>'+group('Desempenho da campanha')+stageFields.map(([k,l])=>numeric(k,l,r[k]??'',true,k==='leads'&&goal==='Captação de leads'||k==='sessoes'&&goal==='Agendamento')).join('')+group('Conversões e receita')+(sale?numeric('vendas','Vendas aprovadas da oferta',r.vendas??0,true,true)+numeric('precoUnitario','Preço unitário praticado (R$)',r.precoUnitario??c?.precoOferta??p?.preco??0,false,true)+explained(numeric('receitaEfetiva','Receita real da oferta (R$)',r.receitaEfetiva??''),'Opcional. Total das vendas da oferta após descontos. Deixe em branco se todas foram pelo preço unitário; o sistema calcula automaticamente. Informe 0 apenas se a receita foi zero.'):'<div class="hint-box">Objetivo sem venda direta. A receita da oferta será zero; registre vendas posteriores como adicionais.</div>')+explained(numeric('novosClientes','Novos clientes (primeira compra)',r.novosClientes??'',true),'Pessoas diferentes que compraram de você pela primeira vez. Não conte clientes antigos, compras repetidas ou simples contatos. Usado para calcular o CAC.')+explained(numeric('vendasAdicionais','Quantidade de vendas posteriores (opcional)',r.vendasAdicionais??'',true),'Ex.: depois da sessão inicial, a cliente contratou um plano.')+explained(numeric('receitaAdicional','Receita de vendas posteriores (R$)',r.receitaAdicional??0,false,true),'Inclua somente o valor adicional atribuído à campanha (planos ou produtos vendidos depois), sem repetir valores já contabilizados. Se não houve venda posterior, informe zero.')+'<div class="hint-box">Exemplo: sessão paga de R$ 27,00 e plano de R$ 290,00 com abatimento dessa sessão. Registre R$ 263,00 de receita posterior. Total: R$ 290,00 (não R$ 317,00). Use sempre o mesmo critério de receita e data.</div>'+field('observacao','Observação (opcional)','text',r.observacao||'','maxlength="250"')+'<div class="money-box" id="preview"></div>';
- function preview(){let expected=round(n(fv('vendas'))*n(fv('precoUnitario'))),eff=fv('receitaEfetiva')===''?expected:n(fv('receitaEfetiva')),total=round(eff+n(fv('receitaAdicional')));$('preview').innerHTML=[['Oferta pelo preço unitário',expected],['Receita considerada da oferta',eff],['Receita total',total],['Resultado após mídia',round(total-n(fv('investimento')))]].map(([l,v])=>'<div><small>'+l+'</small><strong>'+brl(v)+'</strong></div>').join('')}
+ /* Essencial à vista; o restante em "Mais detalhes". */
+ const required=k=>k==='leads'&&goal==='Captação de leads'||k==='sessoes'&&goal==='Agendamento';
+ const count=([k,l])=>numeric(k,l,r[k]??'',true,required(k)),late=stageFields.filter(([k])=>k==='sessoesRealizadas');
+ const price=r.precoUnitario??c?.precoOferta??p?.preco??0;
+ const open=!!original&&(['receitaEfetiva','sessoesRealizadas','observacao'].some(k=>known(r[k]))||n(r.vendasAdicionais)>0||n(r.receitaAdicional)>0||sale&&known(c?.precoOferta)&&n(price)!==n(c.precoOferta));
+ $('entryDynamic').innerHTML='<div class="entry-context"><b>'+esc(route)+'</b> · '+esc(goal)+' · '+esc(snapshot.produtoHistorico||'Sem produto vinculado')+'</div>'
+  +stageFields.filter(x=>!late.includes(x)).map(count).join('')
+  +(sale?numeric('vendas','Vendas aprovadas',r.vendas??0,true,true):'')
+  +explained(numeric('novosClientes','Novos clientes',r.novosClientes??'',true),'Só quem comprou de você pela primeira vez.')
+  +'<div class="money-box" id="preview"></div>'
+  +'<details class="more" id="moreDetails"'+(open?' open':'')+'><summary>Mais detalhes (opcional)<small>'+(sale?'Preço ou desconto diferente, vendas posteriores':'Vendas posteriores')+(late.length?', sessões realizadas':'')+' e observação</small></summary><div class="form-grid">'
+  +(sale?numeric('precoUnitario','Preço unitário praticado (R$)',price,false,true)+explained(numeric('receitaEfetiva','Receita real da oferta (R$)',r.receitaEfetiva??''),'Preencha só se houve desconto: total recebido pelas vendas da oferta. Em branco, o sistema calcula vendas × preço. Informe 0 apenas se a receita foi zero.'):'')
+  +late.map(count).join('')
+  +group('Vendas posteriores')
+  +explained(numeric('vendasAdicionais','Quantidade de vendas posteriores',r.vendasAdicionais??'',true),'Ex.: depois da sessão inicial, a cliente contratou um plano.')
+  +explained(numeric('receitaAdicional','Receita de vendas posteriores (R$)',r.receitaAdicional??0,false,true),'Somente o valor adicional, sem repetir o que já foi contabilizado. Se não houve, deixe zero.')
+  +'<div class="hint-box">Exemplo: sessão paga de R$ 27,00 e plano de R$ 290,00 com abatimento dessa sessão. Registre R$ 263,00 de receita posterior. Total: R$ 290,00 (não R$ 317,00).</div>'
+  +'<div class="field full"><label for="f_observacao">Observação</label><input id="f_observacao" name="observacao" type="text" maxlength="250" value="'+esc(r.observacao||'')+'"></div></div></details>';
+ function preview(){let expected=round(n(fv('vendas'))*n(fv('precoUnitario'))),eff=fv('receitaEfetiva')===''?expected:n(fv('receitaEfetiva')),total=round(eff+n(fv('receitaAdicional')));$('preview').innerHTML=[['Receita total',total,sale?num(n(fv('vendas')))+' × '+brl(n(fv('precoUnitario')))+(eff!==expected?' · com ajuste':'')+(n(fv('receitaAdicional'))?' + posteriores':''):'Vendas posteriores'],['Resultado após mídia',round(total-n(fv('investimento'))),'Receita menos investimento']].map(([l,v,h])=>'<div><small>'+l+'</small><strong'+(v<0?' class="negative"':'')+'>'+brl(v)+'</strong><small class="muted">'+h+'</small></div>').join('')}
  $('recordForm').oninput=()=>{if($('preview'))preview()};preview();
+}
+let formStart='';
+const formState=()=>JSON.stringify([...new FormData($('recordForm'))]);
+/* Fechamento pelo usuário: confirma antes de descartar o que foi digitado. */
+function requestClose(){if(busy||!$('modalBack').classList.contains('open'))return;if(formState()!==formStart&&!confirm('Descartar as informações digitadas?'))return;closeForm()}
+/* Sessão expirada com formulário aberto: renova o acesso sem perder os campos. */
+function offerReconnect(){
+ const e=$('formError');e.hidden=false;e.textContent=('Sua sessão Google expirou. O que você digitou continua aqui: reconecte com a mesma conta e clique em Salvar novamente.');
+ const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent='Reconectar ao Google';b.onclick=reconnect;e.append(b);
+ const m=$('modalBack').firstElementChild;m.scrollTop=m.scrollHeight;
+}
+function reconnect(){
+ if(busy||!store)return;
+ if(!window.google?.accounts?.oauth2){notify('O login Google não carregou. Verifique sua conexão.',true);return}
+ lock(true);
+ const fail=()=>{lock(false);offerReconnect();notify('Não foi possível reconectar. Tente novamente.',true)};
+ try{google.accounts.oauth2.initTokenClient({client_id:clientId,scope:SCOPE,callback:r=>{
+  if(r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){fail();return}
+  store.token=r.access_token;lock(false);clearErrors();notify('Reconectado. Clique em Salvar para concluir.');
+ },error_callback:fail}).requestAccessToken({prompt:''})}catch(e){fail()}
 }
 function closeForm(){if(busy&&sessionReady)return;$('modalBack').classList.remove('open');$('recordForm').oninput=null;original=null;snapshot=null;}
 function formObject(){
@@ -131,7 +168,7 @@ async function submit(ev){
   if(mode==='google'){await store.save(formTab,obj,original);try{data=await store.load()}catch(e){lock(false);closeForm();throw Error('Gravação confirmada, mas falhou a atualização da tela. Clique em Sincronizar. '+e.message)}}
   else{const a=data[formTab],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);}
   lock(false);closeForm();render();notify(mode==='google'?'Registro salvo no Google Sheets.':'Registro salvo na demonstração (temporário).');
- }catch(e){onFail(e)}finally{lock(false)}
+ }catch(e){if(e.status===401&&$('modalBack').classList.contains('open')){lock(false);offerReconnect()}else onFail(e)}finally{lock(false)}
 }
 async function remove(tab,id){
  if(busy)return;let r=data[tab].find(x=>x.id===id);if(!r)return;
@@ -140,10 +177,10 @@ async function remove(tab,id){
  if(!confirm('Excluir definitivamente este registro?'))return;lock(true);
  try{if(mode==='google'){await store.remove(tab,r);data=await store.load()}else data[tab]=data[tab].filter(x=>x.id!==id);render();notify('Registro excluído.')}catch(e){onFail(e)}finally{lock(false)}
 }
-function switchTab(tab){currentTab=tab;document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===tab));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('filters').hidden=['settings','products','campaigns'].includes(tab);$('pageTitle').textContent={dashboard:'Visão geral',campaigns:'Campanhas',products:'Produtos e ofertas',entries:'Lançamentos',funnels:'Funis de conversão',insights:'Análises',settings:'Configurações'}[tab]}
+function switchTab(tab){currentTab=tab;document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===tab));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('filters').hidden=['settings','products','campaigns'].includes(tab);$('pageTitle').textContent={dashboard:'Visão geral',campaigns:'Campanhas',products:'Produtos e ofertas',entries:'Lançamentos',funnels:'Funis de conversão',insights:'Análises',settings:'Configurações'}[tab];$('pageSubtitle').textContent={dashboard:'Investimentos, conversões e resultados.',campaigns:'Onde e como você anuncia.',products:'O que você oferece em suas campanhas.',entries:'O registro diário de cada campanha.',funnels:'Do clique no anúncio até a venda.',insights:'Compare canais, produtos, campanhas e destinos.',settings:'Planilha vinculada e cópia de segurança.'}[tab]}
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 function csv(){const cols=['data','campaign','channel','route','goal','product','investimento','cliques','conversas','visitas','checkout','leads','sessoes','vendas','precoUnitario','expected','initial','additional','revenue','customers','sessoesRealizadas','vendasAdicionais','receitaSessoes','pacotes','receitaPacotes'];const safe=v=>{let s=typeof v==='number'?String(v).replace('.',','):String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};download('omni_ads_v4.csv','\ufeff'+[cols.join(';'),...filtered().map(r=>cols.map(k=>safe(r[k])).join(';'))].join('\r\n'),'text/csv;charset=utf-8')}
-$('loginBtn').onclick=connect;$('demoBtn').onclick=()=>{data=example();mode='demo';enter()};$('logoutBtn').onclick=exit;$('syncBtn').onclick=sync;$('addCampaign').onclick=()=>openForm('Campanhas');$('addProduct').onclick=()=>openForm('Produtos');$('addEntry').onclick=$('quickEntry').onclick=()=>openForm('Lancamentos');$('recordForm').onsubmit=submit;$('cancelModal').onclick=$('closeModal').onclick=closeForm;$('modalBack').onclick=e=>{if(e.target===$('modalBack'))closeForm()};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm()});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.addEventListener('click',e=>{let b=e.target.closest('[data-edit],[data-delete]');if(b){if(b.dataset.edit)openForm(b.dataset.edit,b.dataset.id);else remove(b.dataset.delete,b.dataset.id)}});
+$('loginBtn').onclick=connect;$('demoBtn').onclick=()=>{data=example();mode='demo';enter()};$('logoutBtn').onclick=exit;$('syncBtn').onclick=sync;$('addCampaign').onclick=()=>openForm('Campanhas');$('addProduct').onclick=()=>openForm('Produtos');$('addEntry').onclick=$('quickEntry').onclick=()=>openForm('Lancamentos');$('recordForm').onsubmit=submit;$('recordForm').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);$('recordForm').addEventListener('focusin',e=>{if(e.target.type==='number'&&e.target.value==='0')e.target.select()});$('cancelModal').onclick=$('closeModal').onclick=requestClose;$('modalBack').onclick=e=>{if(e.target===$('modalBack'))requestClose()};document.addEventListener('keydown',e=>{if(e.key==='Escape')requestClose()});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.addEventListener('click',e=>{let b=e.target.closest('[data-edit],[data-delete]');if(b){if(b.dataset.edit)openForm(b.dataset.edit,b.dataset.id);else remove(b.dataset.delete,b.dataset.id)}});
 const filterIds=['fromDate','toDate','filterCampaign','filterChannel','filterProduct'];filterIds.forEach(id=>$(id).onchange=render);$('clearFilters').onclick=()=>{filterIds.forEach(id=>$(id).value='');render()};$('exportBtn').onclick=csv;$('backupBtn').onclick=()=>download('omni_ads_v4_backup.json',JSON.stringify({version:4,exportedAt:new Date().toISOString(),data},(k,v)=>k==='_row'?undefined:v,2),'application/json');$('openSheet').onclick=()=>{if(store?.id)window.open('https://docs.google.com/spreadsheets/d/'+encodeURIComponent(store.id)+'/edit','_blank','noopener');else notify('A demonstração não usa uma planilha.')};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});$('installBtn').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else alert('No Chrome ou Edge, abra o menu do navegador e procure Instalar aplicativo. No iPhone, em Safari, use Compartilhar > Adicionar à Tela de Início.')};
 if('serviceWorker' in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn));
