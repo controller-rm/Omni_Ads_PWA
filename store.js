@@ -14,7 +14,7 @@ function headerPlan(tab,rows){
  return head.length<expected.length?{range:addr(tab,col(head.length+1)+'1:'+col(expected.length)+'1'),values:[expected.slice(head.length)]}:null;
 }
 class Store{
- constructor(token,fetcher=fetch){this.token=token;this.fetcher=fetcher;this.id='';this.data={};this.meta=null;}
+ constructor(token,fetcher=(...args)=>window.fetch(...args)){this.token=token;this.fetcher=fetcher;this.id='';this.data={};this.meta=null;}
  async api(url,method='GET',body){const resp=await this.fetcher(url,{method,headers:{Authorization:'Bearer '+this.token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let d;try{d=await resp.json()}catch{d={}}if(!resp.ok){let e=Error(d.error?.message||'Erro Google '+resp.status);e.status=resp.status;throw e}return d;}
  async details(){return this.api(API+'/'+this.id+'?fields=spreadsheetId,properties.title,sheets.properties');}
  async rows(tab){const d=await this.api(API+'/'+this.id+'/values/'+encodeURIComponent("'"+tab+"'")+'?valueRenderOption=UNFORMATTED_VALUE');return d.values||[];}
