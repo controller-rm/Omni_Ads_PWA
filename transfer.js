@@ -22,7 +22,7 @@ const HELP=[
  ['Registro existente','Não altere a coluna "ID (não altere)". É ela que evita registros repetidos.'],
  ['Lançamento novo: obrigatório','Data, Campanha e Investimento (0 se não houve gasto). Em campanhas de leads, também Leads. Em campanhas de agendamento, também Sessões agendadas ou fechadas.'],
  ['Lançamento novo: automático','Se ficarem em branco: Vendas = 0, Preço unitário = preço da campanha. Canal, destino, objetivo e produto do lançamento vêm da campanha.'],
- ['Em branco ou zero','Em branco significa "não informado". Zero significa que não houve.'],
+ ['Em branco ou zero','Em branco significa "não informado". Zero significa que não houve. Exceção: Novos clientes em branco conta como 0.'],
  ['Total recebido com desconto','Preencha só se houve desconto. Em branco, o sistema calcula vendas × preço unitário.'],
  ['Receita produto adicional','Plano, pacote ou produto comprado depois da primeira venda. Informe só o valor adicional.'],
  ['Colunas "V3"','Usadas apenas pelos registros antigos. Não preencha em lançamentos novos.'],

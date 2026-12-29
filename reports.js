@@ -27,9 +27,9 @@ function item(name,html){return '<div class="analysis-item"><div class="analysis
 function legend(items){return '<div class="analysis-legend">'+items.map(([color,label])=>'<span><i style="background:'+color+'"></i>'+esc(label)+'</span>').join('')+'</div>'}
 function detailTable(key,rs,total){
  const first={channel:'Canal',product:'Sessão / produto',campaign:'Campanha',route:'Destino'}[key];
- const line=r=>[brl(r.spend),brl(r.sessionRev),brl(r.productRev),brl(r.revenue),'<span class="'+(r.result<0?'negative':'')+'">'+brl(r.result)+'</span>',mult(r.roas),pct(r.roi),count(r.customers)+(r.missingCustomers?'*':''),brl(r.cac)+(r.missingCustomers&&r.cac!==null?'*':'')];
+ const line=r=>[brl(r.spend),brl(r.sessionRev),brl(r.productRev),brl(r.revenue),'<span class="'+(r.result<0?'negative':'')+'">'+brl(r.result)+'</span>',mult(r.roas),pct(r.roi),count(r.customers),brl(r.cac)];
  const tr=(name,r)=>'<tr><td>'+esc(name)+'</td>'+line(r).map(v=>'<td>'+v+'</td>').join('')+'</tr>';
- return '<div class="table-wrap"><table><thead><tr>'+[first,'Investimento','Receita sessão','Receita produto','Receita total','Resultado','ROAS','ROI','Novos clientes','CAC'].map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>tr(r.name,r)).join('')+'</tbody><tfoot>'+tr('Total',total)+'</tfoot></table></div>'+(total.missingCustomers?'<p class="mini">* Parcial: há venda sem "novos clientes" informado. O CAC mostrado é o valor máximo.</p>':'')
+ return '<div class="table-wrap"><table><thead><tr>'+[first,'Investimento','Receita sessão','Receita produto','Receita total','Resultado','ROAS','ROI','Novos clientes','CAC'].map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>tr(r.name,r)).join('')+'</tbody><tfoot>'+tr('Total',total)+'</tfoot></table></div>'
 }
 function analysis(rows){
  return keys.map(key=>{

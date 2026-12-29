@@ -1,4 +1,4 @@
-# Omni Ads V4.5 — novos clientes e CAC sempre visíveis
+# Omni Ads V4.6 — novos clientes em branco conta como 0
 
 ## Subir no GitHub
 
@@ -7,10 +7,16 @@ No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos pa
 - app.js
 - model.js
 - reports.js
+- transfer.js
 - sw.js
 - LEIA-ME.md
 
-Os demais arquivos não mudaram. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.5; se aparecer a versão antiga, use Ctrl+F5.
+Os demais arquivos não mudaram. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.6; se aparecer a versão antiga, use Ctrl+F5.
+
+## O que mudou na V4.6
+
+- Novos clientes em branco conta como 0 nos cards, no CAC, em Lançamentos, Análises e Excel. Substitui os avisos de pendência da V4.5.
+- A planilha não é alterada: o campo continua em branco até ser preenchido.
 
 ## O que mudou na V4.5
 
