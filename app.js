@@ -11,7 +11,7 @@ function status(){let e=$('syncStatus');e.textContent=busy?'Sincronizando…':mo
 function lock(v){busy=v;document.querySelectorAll('button').forEach(b=>b.disabled=v);status()}
 function clearErrors(){['notice','formError','loginError'].forEach(id=>$(id).hidden=true)}
 function enter(){sessionReady=true;$('loginScreen').classList.add('hide');$('app').inert=false;$('demoBanner').hidden=mode!=='demo';$('sheetName').textContent=mode==='demo'?'Demonstração (sem gravação)':OmniStore.NAME;$('sheetId').textContent=store?.id||'—';clearErrors();render();status()}
-function exit(){store=null;mode='';sessionReady=false;data={Campanhas:[],Lancamentos:[],Produtos:[]};closeForm();closeInfo();pending=null;$('entrySearch').value='';$('app').inert=true;$('loginScreen').classList.remove('hide');$('loginBtn').disabled=false;clearErrors();status();render()}
+function exit(){store=null;mode='';sessionReady=false;data={Campanhas:[],Lancamentos:[],Produtos:[]};closeForm();closeInfo();closePeriod(false);pending=null;$('entrySearch').value='';filterIds.forEach(id=>$(id).value='');setPeriod('month');$('app').inert=true;$('loginScreen').classList.remove('hide');$('loginBtn').disabled=false;clearErrors();status();render()}
 function onFail(e){if(e.status===401){exit();error('Sua sessão Google expirou. Entre novamente.')}else error(e.message);}
 function connect(){
  if(busy)return;clearErrors();
@@ -36,17 +36,65 @@ const campaign=id=>data.Campanhas.find(c=>c.id===id),product=id=>data.Produtos.f
 const plain=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const productName=r=>product(r.produtoIdHistorico)?.nome||r.produtoHistorico||product(campaign(r.campanhaId)?.produtoId)?.nome||'Sem produto vinculado';
 const all=()=>data.Lancamentos.map(r=>({...derived(r,campaign(r.campanhaId)),product:productName(r)}));
-function productOptions(rows){const m=new Map();for(const p of data.Produtos)if(!m.has(plain(p.nome)))m.set(plain(p.nome),[p.nome,0]);for(const r of rows){const k=plain(r.product);if(!m.has(k))m.set(k,[r.product,0]);m.get(k)[1]++}return [...m].sort((a,b)=>a[1][0].localeCompare(b[1][0],'pt-BR')).map(([k,[t,c]])=>[k,t+' ('+c+')'])}
+function productOptions(rows){const m=new Map();for(const p of data.Produtos)if(!m.has(plain(p.nome)))m.set(plain(p.nome),[p.nome,0]);for(const r of rows){const k=plain(r.product);if(!m.has(k))m.set(k,[r.product,0]);if(inPeriod(r))m.get(k)[1]++}return [...m].sort((a,b)=>a[1][0].localeCompare(b[1][0],'pt-BR')).map(([k,[t,c]])=>[k,t+' ('+c+')'])}
 /* A busca da aba Lançamentos ignora acentos e maiúsculas e exige todas as palavras. */
 function entryRows(rows=filtered()){const words=plain($('entrySearch').value).split(' ').filter(Boolean);return words.length?rows.filter(r=>{const t=plain([r.campaign,r.product,r.route,r.goal,r.channel,r.observacao,String(r.data).split('-').reverse().join('/')].join(' '));return words.every(w=>t.includes(w))}):rows}
 function renderEntries(base=filtered()){
  const rows=entryRows(base).sort((a,b)=>String(b.data).localeCompare(String(a.data))),s=stats(rows),priced=rows.filter(r=>M.isNew(r)&&n(r.vendas)>0&&n(r.precoUnitario)>0),units=sum(priced,'vendas');
  const td=(v,c='num')=>'<td class="'+c+'">'+v+'</td>',head=['Data','Campanha','Investimento','Conversão','Preço','Receita sessão','Receita produto','Receita total','Ações'];
  const body=rows.map(r=>{const hit=n(r.converted)>0||r.revenue>0;return '<tr data-row="Lancamentos" data-id="'+esc(r.id)+'"'+(hit?' class="conv"':'')+'>'+td(esc(String(r.data).split('-').reverse().join('/')),'')+td(esc(r.campaign)+'<br><span class="mini">'+esc(r.product)+' · '+esc(r.route)+'</span>','')+td(brl(r.investimento))+td(num(r.converted),'num conv-n')+td(n(r.precoUnitario)>0?brl(r.precoUnitario):'—')+td(brl(r.sessionRev))+td(brl(r.productRev))+td('<b>'+brl(r.revenue)+'</b>')+td(btns('Lancamentos',r.id),'')+'</tr>'}).join('');
- $('entryTable').innerHTML='<table><thead><tr>'+head.map((h,i)=>'<th scope="col"'+(i>1&&i<8?' class="num"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+(body||'<tr><td class="empty" colspan="9">Nenhum lançamento com esses filtros. Use Limpar para ver todos.</td></tr>')+'</tbody>'+(rows.length?'<tfoot><tr>'+td('Total','')+td(rows.length+(rows.length===1?' lançamento':' lançamentos'),'')+td(brl(s.spend))+td(num(sum(rows,'converted')))+td(units?brl(sum(priced,'expected')/units)+'<br><span class="mini">preço médio</span>':'—')+td(brl(s.sessionRev))+td(brl(s.productRev))+td(brl(s.revenue))+td('','')+'</tr></tfoot>':'')+'</table>';
+ $('entryTable').innerHTML='<table><thead><tr>'+head.map((h,i)=>'<th scope="col"'+(i>1&&i<8?' class="num"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+(body||'<tr><td class="empty" colspan="9">Nenhum lançamento com esses filtros. Para ver tudo, escolha Todo o período no filtro.</td></tr>')+'</tbody>'+(rows.length?'<tfoot><tr>'+td('Total','')+td(rows.length+(rows.length===1?' lançamento':' lançamentos'),'')+td(brl(s.spend))+td(num(sum(rows,'converted')))+td(units?brl(sum(priced,'expected')/units)+'<br><span class="mini">preço médio</span>':'—')+td(brl(s.sessionRev))+td(brl(s.productRev))+td(brl(s.revenue))+td('','')+'</tr></tfoot>':'')+'</table>';
  $('entryCount').textContent=rows.length===data.Lancamentos.length?rows.length+' lançamentos':rows.length+' de '+data.Lancamentos.length+' lançamentos';
 }
-function filtered(){return all().filter(r=>(!$('fromDate').value||r.data>=$('fromDate').value)&&(!$('toDate').value||r.data<=$('toDate').value)&&(!$('filterCampaign').value||r.campanhaId===$('filterCampaign').value)&&(!$('filterChannel').value||r.channel===$('filterChannel').value)&&(!$('filterProduct').value||plain(r.product)===$('filterProduct').value))}
+/* Período: abre em "Este mês". Atalhos são recalculados pela data de hoje a cada atualização da tela. */
+const isoDate=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10),showDate=v=>String(v).split('-').reverse().join('/');
+const PERIODS=[['today','Hoje',(y,m,d)=>[isoDate(y,m,d),isoDate(y,m,d)]],['yesterday','Ontem',(y,m,d)=>[isoDate(y,m,d-1),isoDate(y,m,d-1)]],['last7','Últimos 7 dias',(y,m,d)=>[isoDate(y,m,d-6),isoDate(y,m,d)]],['last30','Últimos 30 dias',(y,m,d)=>[isoDate(y,m,d-29),isoDate(y,m,d)]],['month','Este mês',(y,m)=>[isoDate(y,m,1),isoDate(y,m+1,0)]],['prev','Mês passado',(y,m)=>[isoDate(y,m-1,1),isoDate(y,m,0)]],['year','Este ano',y=>[isoDate(y,0,1),isoDate(y,11,31)]],['all','Todo o período',()=>['','']]];
+let period='month',draft=null;
+const periodRange=k=>{const [y,m,d]=day().split('-').map(Number);return PERIODS.find(p=>p[0]===k)[2](y,m-1,d)};
+const inPeriod=r=>(!$('fromDate').value||r.data>=$('fromDate').value)&&(!$('toDate').value||r.data<=$('toDate').value);
+function refreshPeriod(){
+ if(period!=='custom')[$('fromDate').value,$('toDate').value]=periodRange(period);
+ const a=$('fromDate').value,b=$('toDate').value,name=PERIODS.find(p=>p[0]===period)?.[1]||'Personalizado';
+ $('periodText').innerHTML='<b>'+name+'</b><small>'+(a?a===b?showDate(a):showDate(a)+' a '+showDate(b):'Todos os lançamentos')+'</small>';
+}
+function setPeriod(k,a='',b=''){period=k;if(k==='custom'){$('fromDate').value=a;$('toDate').value=b}}
+function drawPeriod(focus){
+ const months=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],now=day(),years=[...data.Lancamentos.map(r=>Number(String(r.data).slice(0,4))).filter(y=>y>=2000&&y<=2100),Number(now.slice(0,4))+1,Number(now.slice(0,4))-2,Number(draft.from.view.slice(0,4)),Number(draft.to.view.slice(0,4))],lo=Math.min(...years),hi=Math.max(...years);
+ $('periodPreset').value=draft.key;
+ for(const side of ['from','to']){
+  const [y,m]=draft[side].view.split('-').map(Number),lead=new Date(Date.UTC(y,m-1,1)).getUTCDay(),count=new Date(Date.UTC(y,m,0)).getUTCDate(),what=side==='from'?'Data de início':'Data de término',value=draft[side].value;
+  const stop=value.startsWith(draft[side].view)?value:now.startsWith(draft[side].view)?now:draft[side].view+'-01';let days='';
+  for(let d=1;d<=count;d++){const v=isoDate(y,m-1,d),on=v===value,inside=draft.from.value&&v>=draft.from.value&&v<=draft.to.value;days+='<button type="button" data-day="'+v+'" tabindex="'+(v===stop?0:-1)+'" aria-pressed="'+on+'" aria-label="'+d+' de '+months[m-1]+' de '+y+(v===now?', hoje':'')+'" class="'+(on?'pick':inside?'in':'')+(v===now?' today':'')+'"'+(d===1?' style="grid-column:'+(lead+1)+'"':'')+'>'+d+'</button>'}
+  $(side==='from'?'calFrom':'calTo').innerHTML='<div class="cal-title">'+what+'</div><div class="cal-nav"><button type="button" data-step="-1" aria-label="'+what+': mês anterior">‹</button><select data-part="m" aria-label="'+what+': mês">'+months.map((t,i)=>'<option value="'+(i+1)+'"'+(i+1===m?' selected':'')+'>'+t+'</option>').join('')+'</select><select data-part="y" aria-label="'+what+': ano">'+Array.from({length:hi-lo+1},(_,i)=>lo+i).map(v=>'<option'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'</select><button type="button" data-step="1" aria-label="'+what+': próximo mês">›</button></div><div class="cal-grid" data-side="'+side+'">'+['D','S','T','Q','Q','S','S'].map(t=>'<span aria-hidden="true">'+t+'</span>').join('')+days+'</div>';
+ }
+ const a=draft.from.value,b=draft.to.value;$('periodSummary').textContent=!a?'Todos os lançamentos':a===b?showDate(a):showDate(a)+' a '+showDate(b);
+ if(focus)$(focus[0]).querySelector(focus[1])?.focus();
+}
+function draftPreset(k){const [a,b]=periodRange(k),t=day().slice(0,7);draft={key:k,from:{value:a,view:(a||t).slice(0,7)},to:{value:b,view:(b||t).slice(0,7)}}}
+function openPeriod(){
+ if(busy||!sessionReady)return;const a=$('fromDate').value,b=$('toDate').value;
+ $('periodPreset').innerHTML=opts([...PERIODS.map(p=>[p[0],p[1]]),['custom','Personalizado']],period);
+ if(period==='custom')draft={key:'custom',from:{value:a,view:a.slice(0,7)},to:{value:b,view:b.slice(0,7)}};else draftPreset(period);
+ $('periodBox').hidden=false;$('periodBtn').setAttribute('aria-expanded','true');drawPeriod();$('periodPreset').focus();
+}
+function closePeriod(refocus=true){if($('periodBox').hidden)return;$('periodBox').hidden=true;$('periodBtn').setAttribute('aria-expanded','false');draft=null;if(refocus)$('periodBtn').focus()}
+function pickDay(side,v){
+ const other=side==='from'?'to':'from';draft.key='custom';draft[side].value=v;
+ if(!draft[other].value||(side==='from'?draft.to.value<v:draft.from.value>v)){draft[other].value=v;draft[other].view=v.slice(0,7)}
+ draft[side].view=v.slice(0,7);drawPeriod([side==='from'?'calFrom':'calTo','[data-day="'+v+'"]']);
+}
+$('periodBtn').onclick=()=>$('periodBox').hidden?openPeriod():closePeriod();$('periodCancel').onclick=()=>closePeriod();
+$('periodApply').onclick=()=>{setPeriod(draft.key,draft.from.value,draft.to.value);closePeriod();render()};
+$('periodPreset').onchange=e=>{if(e.target.value==='custom'){draft.key='custom';if(!draft.from.value)draft.from.value=draft.to.value=day()}else draftPreset(e.target.value);drawPeriod()};
+for(const [box,side] of [['calFrom','from'],['calTo','to']]){
+ const move=n=>{const [y,m]=draft[side].view.split('-').map(Number);draft[side].view=isoDate(y,m-1+n,1).slice(0,7)};
+ $(box).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.day)pickDay(side,b.dataset.day);else{move(Number(b.dataset.step));drawPeriod([box,'[data-step="'+b.dataset.step+'"]'])}};
+ $(box).onchange=e=>{const q=p=>$(box).querySelector('[data-part='+p+']').value;draft[side].view=isoDate(Number(q('y')),Number(q('m'))-1,1).slice(0,7);drawPeriod([box,'[data-part='+e.target.dataset.part+']'])};
+ $(box).onkeydown=e=>{const v=e.target.dataset?.day,step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(!v||!step)return;e.preventDefault();const [y,m,d]=v.split('-').map(Number),to=isoDate(y,m-1,d+step);draft[side].view=to.slice(0,7);drawPeriod([box,'[data-day="'+to+'"]'])};
+}
+document.addEventListener('pointerdown',e=>{if(!$('periodBox').hidden&&!e.target.closest('.period'))closePeriod(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('periodBox').hidden){e.stopImmediatePropagation();closePeriod()}},true);
+function filtered(){return all().filter(r=>inPeriod(r)&&(!$('filterCampaign').value||r.campanhaId===$('filterCampaign').value)&&(!$('filterChannel').value||r.channel===$('filterChannel').value)&&(!$('filterProduct').value||plain(r.product)===$('filterProduct').value))}
 function opts(list,val){return list.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(v)===String(val)?'selected':'')+'>'+esc(t)+'</option>').join('')}
 function updateFilter(id,options){let val=$(id).value;$(id).innerHTML=opts([['','Todos'],...options],val);if(!options.some(x=>x[0]===val))$(id).value=''}
 const unique=(rs,k)=>[...new Set(rs.map(r=>r[k]).filter(Boolean))].sort().map(x=>[x,x]);
@@ -54,7 +102,7 @@ function table(head,rows,tab,ids){return '<table><thead><tr>'+head.map(x=>'<th s
 const btns=(tab,id)=>'<button class="btn small" data-edit="'+tab+'" data-id="'+esc(id)+'">Editar</button> <button class="btn small danger" data-delete="'+tab+'" data-id="'+esc(id)+'">Excluir</button>';
 function grouped(rows,key){let g=new Map();rows.forEach(r=>{let k=r[key]||'Não informado';if(!g.has(k))g.set(k,[]);g.get(k).push(r)});return [...g]}
 function groupFunnels(rows){let g=new Map();for(const r of rows){let k=JSON.stringify([r.route,r.goal]);if(!g.has(k))g.set(k,[]);g.get(k).push(r)}return [...g]}
-function render(){
+function render(){refreshPeriod();
  let base=all();updateFilter('filterCampaign',data.Campanhas.map(c=>[c.id,c.nome]));updateFilter('filterChannel',unique(base,'channel'));updateFilter('filterProduct',productOptions(base));let rows=filtered(),s=stats(rows);
  const uS=sum(rows,'unitsSession'),uP=sum(rows,'unitsProduct'),noQty=rows.filter(r=>r.unitsMissing).length,unit=(v,a,b)=>num(v)+' '+(v===1?a:b);
  const roiHint=s.roi===null?'Sem investimento no período':s.roi<0?'Para cada R$ 1 em anúncio, faltou '+brl(-s.roi):'Para cada R$ 1 em anúncio, sobrou '+brl(s.roi);
@@ -208,7 +256,7 @@ async function submit(ev){
  lock(true);try{
   if(mode==='google'){await store.save(formTab,obj,original);try{data=await store.load()}catch(e){lock(false);closeForm();throw Error('Gravação confirmada, mas falhou a atualização da tela. Clique em Sincronizar. '+e.message)}}
   else{const a=data[formTab],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);}
-  lock(false);closeForm();render();notify(mode==='google'?'Registro salvo no Google Sheets.':'Registro salvo na demonstração (temporário).');
+  lock(false);closeForm();render();notify((mode==='google'?'Registro salvo no Google Sheets.':'Registro salvo na demonstração (temporário).')+(formTab==='Lancamentos'&&!inPeriod(obj)?' Ele tem data de '+showDate(obj.data)+', fora do período exibido.':''));
  }catch(e){if(e.status===401&&$('modalBack').classList.contains('open')){lock(false);offerReconnect()}else onFail(e)}finally{lock(false)}
 }
 async function remove(tab,id){
@@ -222,7 +270,7 @@ function switchTab(tab){currentTab=tab;document.querySelectorAll('.section').for
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 function csv(){const cols=['data','campaign','channel','route','goal','product','investimento','cliques','conversas','visitas','checkout','leads','sessoes','vendas','precoUnitario','expected','initial','additional','revenue','customers','sessoesRealizadas','vendasAdicionais','receitaSessoes','pacotes','receitaPacotes','sessionRev','productRev'],names={sessionRev:'receita_sessao',productRev:'receita_produto'};const safe=v=>{let s=typeof v==='number'?String(v).replace('.',','):String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};download('omni_ads_v4.csv','\ufeff'+[cols.map(k=>names[k]||k).join(';'),...entryRows().map(r=>cols.map(k=>safe(r[k])).join(';'))].join('\r\n'),'text/csv;charset=utf-8')}
 $('loginBtn').onclick=connect;$('demoBtn').onclick=()=>{data=example();mode='demo';enter()};$('logoutBtn').onclick=exit;$('syncBtn').onclick=sync;$('addCampaign').onclick=()=>openForm('Campanhas');$('addProduct').onclick=()=>openForm('Produtos');$('addEntry').onclick=$('quickEntry').onclick=()=>openForm('Lancamentos');$('recordForm').onsubmit=submit;$('recordForm').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);$('recordForm').addEventListener('focusin',e=>{if(e.target.type==='number'&&e.target.value==='0')e.target.select()});$('cancelModal').onclick=$('closeModal').onclick=requestClose;$('modalBack').onclick=e=>{if(e.target===$('modalBack'))requestClose()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('infoBack').classList.contains('open'))closeInfo();else requestClose()}});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.addEventListener('click',e=>{let b=e.target.closest('[data-edit],[data-delete]');if(b){if(b.dataset.edit){closeInfo();openForm(b.dataset.edit,b.dataset.id)}else remove(b.dataset.delete,b.dataset.id)}});
-const filterIds=['fromDate','toDate','filterCampaign','filterChannel','filterProduct'];filterIds.forEach(id=>$(id).onchange=render);$('clearFilters').onclick=()=>{filterIds.forEach(id=>$(id).value='');$('entrySearch').value='';render()};$('entrySearch').oninput=()=>renderEntries();$('exportBtn').onclick=csv;$('backupBtn').onclick=()=>download('omni_ads_v4_backup.json',JSON.stringify({version:4,exportedAt:new Date().toISOString(),data},(k,v)=>k==='_row'?undefined:v,2),'application/json');$('openSheet').onclick=()=>{if(store?.id)window.open('https://docs.google.com/spreadsheets/d/'+encodeURIComponent(store.id)+'/edit','_blank','noopener');else notify('A demonstração não usa uma planilha.')};
+const filterIds=['filterCampaign','filterChannel','filterProduct'];filterIds.forEach(id=>$(id).onchange=render);$('clearFilters').onclick=()=>{filterIds.forEach(id=>$(id).value='');$('entrySearch').value='';setPeriod('month');render()};$('entrySearch').oninput=()=>renderEntries();$('exportBtn').onclick=csv;$('backupBtn').onclick=()=>download('omni_ads_v4_backup.json',JSON.stringify({version:4,exportedAt:new Date().toISOString(),data},(k,v)=>k==='_row'?undefined:v,2),'application/json');$('openSheet').onclick=()=>{if(store?.id)window.open('https://docs.google.com/spreadsheets/d/'+encodeURIComponent(store.id)+'/edit','_blank','noopener');else notify('A demonstração não usa uma planilha.')};
 /* Exportação e importação completas */
 const T=OmniTransfer,totals=()=>'Sessões e produtos: '+data.Produtos.length+'. Campanhas: '+data.Campanhas.length+'. Lançamentos: '+data.Lancamentos.length+'.';let pending=null;
 function saveWorkbook(content,name){download(name+'.xlsx',OmniReports.xlsx(T.exportSheets(content)),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
@@ -259,7 +307,7 @@ async function applyImport(){
  lock(true);const base=data;
  try{
   if(T.TABS.some(t=>base[t].length))saveWorkbook(base,'Omni_Ads_Antes_da_importacao_'+moment());
-  data=mode==='google'?await store.apply(base,x.next):x.next;pending=null;lock(false);closeInfo();$('clearFilters').click();
+  data=mode==='google'?await store.apply(base,x.next):x.next;pending=null;lock(false);closeInfo();$('clearFilters').click();setPeriod('all');render();
   notify('Importação concluída. '+totals()+(mode==='demo'?' (demonstração, temporário)':''));
  }catch(e){lock(false);closeInfo();pending=null;onFail(e)}finally{lock(false)}
 }

@@ -1,17 +1,21 @@
-# Omni Ads V4.3 — exportar e importar todos os dados
+# Omni Ads V4.4 — período em calendário
 
 ## Subir no GitHub
 
 No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos para a raiz, todos juntos:
-- transfer.js (novo)
 - index.html
 - app.js
-- store.js
-- reports.js
 - sw.js
 - LEIA-ME.md
 
-Não envie CNAME.txt nem as pastas _backup. OAuth e estrutura da planilha não mudam. A barra lateral deve mostrar OMNI ADS · V4.3; se aparecer a versão antiga, use Ctrl+F5.
+Os demais arquivos não mudaram desde a V4.3. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.4; se aparecer a versão antiga, use Ctrl+F5.
+
+## O que mudou na V4.4
+
+- Filtro Período com dois calendários (início e término), atalhos, Cancelar e Aplicar.
+- O sistema abre sempre em "Este mês". Limpar volta para "Este mês"; para ver tudo, use "Todo o período".
+- Depois de importar uma planilha, o filtro passa para "Todo o período".
+- Ao salvar um lançamento com data fora do período exibido, o sistema avisa.
 
 ## O que mudou na V4.3
 
