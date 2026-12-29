@@ -1,5 +1,5 @@
-const CACHE='omni-ads-v4.7-20261229';
-const ASSETS=['./','./index.html','./model.js?v=4.7','./store.js?v=4.7','./reports.js?v=4.7','./transfer.js?v=4.7','./app.js?v=4.7','./manifest.webmanifest','./logo-oficial.png','./fundo-oficial.jpg','./icon-192.png','./icon-512.png'];
+const CACHE='omni-ads-v4.8-20261229';
+const ASSETS=['./','./index.html','./model.js?v=4.8','./store.js?v=4.8','./reports.js?v=4.8','./transfer.js?v=4.8','./app.js?v=4.8','./manifest.webmanifest','./logo-oficial.png','./fundo-oficial.jpg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('omni-ads-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||!u.href.startsWith(self.registration.scope))return;

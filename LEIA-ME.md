@@ -1,4 +1,4 @@
-# Omni Ads V4.7 — gráfico do período inteiro, com valores
+# Omni Ads V4.8 — indicadores comerciais explicados
 
 ## Subir no GitHub
 
@@ -8,7 +8,16 @@ No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos pa
 - sw.js
 - LEIA-ME.md
 
-Os demais arquivos não mudaram desde a V4.6. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.7; se aparecer a versão antiga, use Ctrl+F5.
+Os demais arquivos não mudaram desde a V4.6. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.8; se aparecer a versão antiga, use Ctrl+F5.
+
+## O que mudou na V4.8
+
+- Indicadores comerciais: "Entenda o cálculo" em cada um, com os números do período.
+- Aparecem só os indicadores que se aplicam às campanhas do período. Página de vendas ganhou custo por visita e por checkout.
+- Custo por etapa usa os lançamentos em que a etapa foi informada (investimento e quantidade dos mesmos dias) e mostra quantos são. Antes, um campo em branco escondia o resultado.
+- Orçamento por campanha: explicação e botão Definir orçamento.
+- Formulário avisa quando há checkouts ou vendas sem cliques ou visitas, ou números incoerentes. Não preenche nem bloqueia.
+- Excel: aba Indicadores em lista, com a base de cada cálculo.
 
 ## O que mudou na V4.7
 
