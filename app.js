@@ -11,7 +11,7 @@ function status(){let e=$('syncStatus');e.textContent=busy?'Sincronizando…':mo
 function lock(v){busy=v;document.querySelectorAll('button').forEach(b=>b.disabled=v);status()}
 function clearErrors(){['notice','formError','loginError'].forEach(id=>$(id).hidden=true)}
 function enter(){sessionReady=true;$('loginScreen').classList.add('hide');$('app').inert=false;$('demoBanner').hidden=mode!=='demo';$('sheetName').textContent=mode==='demo'?'Demonstração (sem gravação)':OmniStore.NAME;$('sheetId').textContent=store?.id||'—';clearErrors();render();status()}
-function exit(){store=null;mode='';sessionReady=false;data={Campanhas:[],Lancamentos:[],Produtos:[]};closeForm();closeInfo();$('entrySearch').value='';$('app').inert=true;$('loginScreen').classList.remove('hide');$('loginBtn').disabled=false;clearErrors();status();render()}
+function exit(){store=null;mode='';sessionReady=false;data={Campanhas:[],Lancamentos:[],Produtos:[]};closeForm();closeInfo();pending=null;$('entrySearch').value='';$('app').inert=true;$('loginScreen').classList.remove('hide');$('loginBtn').disabled=false;clearErrors();status();render()}
 function onFail(e){if(e.status===401){exit();error('Sua sessão Google expirou. Entre novamente.')}else error(e.message);}
 function connect(){
  if(busy)return;clearErrors();
@@ -142,8 +142,8 @@ function dynamic(r){
 }
 /* Janela de leitura: dados detalhados e explicação dos indicadores. */
 let infoReturn=null;
-function openInfo(title,html,text=false){infoReturn=document.activeElement;$('infoTitle').textContent=title;$('infoBody').innerHTML=html;$('infoBox').classList.toggle('text',text);$('infoBack').classList.add('open');$('infoBox').scrollTop=0;$('infoClose').focus()}
-function closeInfo(){if(!$('infoBack').classList.contains('open'))return;$('infoBack').classList.remove('open');if(infoReturn?.isConnected)infoReturn.focus();infoReturn=null}
+function openInfo(title,html,text=false){if(!$('infoBack').classList.contains('open'))infoReturn=document.activeElement;$('infoTitle').textContent=title;$('infoBody').innerHTML=html;$('infoBox').classList.toggle('text',text);$('infoBack').classList.add('open');$('infoBox').scrollTop=0;$('infoClose').focus()}
+function closeInfo(){if(busy&&sessionReady||!$('infoBack').classList.contains('open'))return;$('infoBack').classList.remove('open');if(infoReturn?.isConnected)infoReturn.focus();infoReturn=null}
 function openDetail(key){const rows=filtered();openInfo(OmniReports.titleDesc[key][0]+' — dados detalhados','<p class="mini">Considera os filtros atuais. CAC com traço (—): falta informar novos clientes ou não houve nenhum.</p>'+OmniReports.detailTable(key,OmniReports.sorted(rows,key),stats(rows)))}
 function explain(k){
  const rows=filtered(),s=stats(rows),box=(f,r)=>'<div class="info-formula">'+f+'<strong>'+r+'</strong></div>',ul=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
@@ -218,11 +218,51 @@ async function remove(tab,id){
  if(!confirm('Excluir definitivamente este registro?'))return;lock(true);
  try{if(mode==='google'){await store.remove(tab,r);data=await store.load()}else data[tab]=data[tab].filter(x=>x.id!==id);render();notify('Registro excluído.')}catch(e){onFail(e)}finally{lock(false)}
 }
-function switchTab(tab){currentTab=tab;document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===tab));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('filters').hidden=['settings','products','campaigns'].includes(tab);$('pageTitle').textContent={dashboard:'Visão geral',campaigns:'Campanhas',products:'Sessões e produtos',entries:'Lançamentos',funnels:'Funis de conversão',insights:'Análises',settings:'Configurações'}[tab];$('pageSubtitle').textContent={dashboard:'Investimentos, conversões e resultados.',campaigns:'Onde e como você anuncia.',products:'O que você oferece em suas campanhas.',entries:'O registro diário de cada campanha.',funnels:'Do clique no anúncio até a venda.',insights:'Compare canais, produtos, campanhas e destinos.',settings:'Planilha vinculada e cópia de segurança.'}[tab]}
+function switchTab(tab){currentTab=tab;document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===tab));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('filters').hidden=['settings','products','campaigns'].includes(tab);$('pageTitle').textContent={dashboard:'Visão geral',campaigns:'Campanhas',products:'Sessões e produtos',entries:'Lançamentos',funnels:'Funis de conversão',insights:'Análises',settings:'Configurações'}[tab];$('pageSubtitle').textContent={dashboard:'Investimentos, conversões e resultados.',campaigns:'Onde e como você anuncia.',products:'O que você oferece em suas campanhas.',entries:'O registro diário de cada campanha.',funnels:'Do clique no anúncio até a venda.',insights:'Compare canais, produtos, campanhas e destinos.',settings:'Exportar, importar e planilha vinculada.'}[tab]}
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 function csv(){const cols=['data','campaign','channel','route','goal','product','investimento','cliques','conversas','visitas','checkout','leads','sessoes','vendas','precoUnitario','expected','initial','additional','revenue','customers','sessoesRealizadas','vendasAdicionais','receitaSessoes','pacotes','receitaPacotes','sessionRev','productRev'],names={sessionRev:'receita_sessao',productRev:'receita_produto'};const safe=v=>{let s=typeof v==='number'?String(v).replace('.',','):String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};download('omni_ads_v4.csv','\ufeff'+[cols.map(k=>names[k]||k).join(';'),...entryRows().map(r=>cols.map(k=>safe(r[k])).join(';'))].join('\r\n'),'text/csv;charset=utf-8')}
 $('loginBtn').onclick=connect;$('demoBtn').onclick=()=>{data=example();mode='demo';enter()};$('logoutBtn').onclick=exit;$('syncBtn').onclick=sync;$('addCampaign').onclick=()=>openForm('Campanhas');$('addProduct').onclick=()=>openForm('Produtos');$('addEntry').onclick=$('quickEntry').onclick=()=>openForm('Lancamentos');$('recordForm').onsubmit=submit;$('recordForm').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);$('recordForm').addEventListener('focusin',e=>{if(e.target.type==='number'&&e.target.value==='0')e.target.select()});$('cancelModal').onclick=$('closeModal').onclick=requestClose;$('modalBack').onclick=e=>{if(e.target===$('modalBack'))requestClose()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('infoBack').classList.contains('open'))closeInfo();else requestClose()}});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.addEventListener('click',e=>{let b=e.target.closest('[data-edit],[data-delete]');if(b){if(b.dataset.edit){closeInfo();openForm(b.dataset.edit,b.dataset.id)}else remove(b.dataset.delete,b.dataset.id)}});
 const filterIds=['fromDate','toDate','filterCampaign','filterChannel','filterProduct'];filterIds.forEach(id=>$(id).onchange=render);$('clearFilters').onclick=()=>{filterIds.forEach(id=>$(id).value='');$('entrySearch').value='';render()};$('entrySearch').oninput=()=>renderEntries();$('exportBtn').onclick=csv;$('backupBtn').onclick=()=>download('omni_ads_v4_backup.json',JSON.stringify({version:4,exportedAt:new Date().toISOString(),data},(k,v)=>k==='_row'?undefined:v,2),'application/json');$('openSheet').onclick=()=>{if(store?.id)window.open('https://docs.google.com/spreadsheets/d/'+encodeURIComponent(store.id)+'/edit','_blank','noopener');else notify('A demonstração não usa uma planilha.')};
+/* Exportação e importação completas */
+const T=OmniTransfer,totals=()=>'Sessões e produtos: '+data.Produtos.length+'. Campanhas: '+data.Campanhas.length+'. Lançamentos: '+data.Lancamentos.length+'.';let pending=null;
+function saveWorkbook(content,name){download(name+'.xlsx',OmniReports.xlsx(T.exportSheets(content)),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+function moment(){const d=new Date();return day()+'_'+String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')}
+$('templateBtn').onclick=()=>{saveWorkbook({Produtos:[],Campanhas:[],Lancamentos:[]},'Omni_Ads_Modelo');notify('Modelo em branco gerado.')};
+/* Lê a planilha do Google de novo antes de exportar, para não gerar cópia desatualizada. */
+$('exportAll').onclick=async()=>{if(busy||!sessionReady)return;clearErrors();lock(true);try{if(mode==='google'){data=await store.load();render()}saveWorkbook(data,'Omni_Ads_Dados_'+moment());notify('Planilha gerada. '+totals())}catch(e){onFail(e)}finally{lock(false)}};
+$('importBtn').onclick=()=>{if(!busy&&sessionReady){$('importFile').value='';$('importFile').click()}};
+$('importFile').onchange=async()=>{
+ const file=$('importFile').files[0];if(!file||busy||!sessionReady)return;clearErrors();lock(true);let ok=false;
+ try{const book=await T.readFile(file);if(mode==='google'){data=await store.load();render()}pending={book,name:file.name,mode:'merge'};ok=true}catch(e){onFail(e)}finally{lock(false)}
+ if(ok)reviewImport();
+};
+function reviewImport(){
+ const p=pending,x=p.plan=T.plan(data,p.book,p.mode,uuid),replace=p.mode==='replace';
+ const list=(a,max)=>'<ul>'+a.slice(0,max).map(t=>'<li>'+esc(t)+'</li>').join('')+(a.length>max?'<li>… e mais '+(a.length-max)+'</li>':'')+'</ul>';
+ const changes=T.TABS.flatMap(t=>x.changes[t].map(q=>T.LABEL[t]+' · '+(q.before.nome||String(q.before.data).split('-').reverse().join('/')+' '+(campaign(q.before.campanhaId)?.nome||''))+' — '+q.diff.map(k=>T.title(t,k)+': '+(known(q.before[k])?q.before[k]:'(em branco)')+' → '+(known(q.r[k])?q.r[k]:'(em branco)')).join('; ')));
+ const after=x.next.Lancamentos.map(r=>derived(r,x.next.Campanhas.find(c=>c.id===r.campanhaId))),now=all(),line=(l,a,b)=>'<tr><td>'+l+'</td><td>'+a+'</td><td>'+b+'</td></tr>';
+ const html='<p class="mini">Arquivo: '+esc(p.name)+'. Nada foi gravado ainda.</p>'
+ +'<fieldset class="import-mode"><label><input type="radio" name="importMode" value="merge"'+(replace?'':' checked')+'><span><b>Atualizar e acrescentar</b><br>Inclui o que é novo e altera o que mudou. O que não está no arquivo continua como está.</span></label><label><input type="radio" name="importMode" value="replace"'+(replace?' checked':'')+'><span><b>Substituir tudo</b><br>Os dados ficam iguais aos do arquivo. O que não está nele é removido.</span></label></fieldset>'
+ +(x.errors.length?'<div class="import-box bad" role="alert"><b>Corrija '+(x.errors.length===1?'este ponto':'estes '+x.errors.length+' pontos')+' na planilha e importe de novo:</b>'+list(x.errors,100)+'</div>'
+  :'<div class="table-wrap"><table><thead><tr><th>Dados</th><th>Novos</th><th>Alterados</th><th>Iguais</th><th>'+(replace?'Removidos':'Fora do arquivo')+'</th></tr></thead><tbody>'+T.TABS.map(t=>{const c=x.counts[t];return '<tr><td>'+T.LABEL[t]+'</td><td>'+c.add+'</td><td>'+c.change+'</td><td>'+c.same+'</td><td'+(c.remove?' class="negative"':'')+'>'+(replace?c.remove:c.keep)+'</td></tr>'}).join('')+'</tbody></table></div>'
+  +'<div class="table-wrap"><table><thead><tr><th>Totais</th><th>Hoje</th><th>Depois de importar</th></tr></thead><tbody>'+line('Lançamentos',now.length,after.length)+line('Investimento',brl(sum(now,'investimento')),brl(sum(after,'investimento')))+line('Receita total',brl(sum(now,'revenue')),brl(sum(after,'revenue')))+'</tbody></table></div>')
+ +(x.warnings.length?'<div class="import-box warn"><b>Vale conferir:</b>'+list(x.warnings,40)+'</div>':'')
+ +(!x.errors.length&&changes.length?'<details class="more"><summary>Ver o que será alterado ('+changes.length+')</summary><div class="import-box">'+list(changes,200)+'</div></details>':'')
+ +(x.errors.length||!x.writes?'':'<p class="mini">Antes de gravar, uma cópia dos dados atuais é baixada automaticamente.</p>')
+ +'<div class="import-actions"><button class="btn" type="button" id="importCancel">Cancelar</button><button class="btn primary" type="button" id="importGo"'+(x.errors.length||!x.writes?' disabled':'')+'>'+(!x.errors.length&&!x.writes?'Nada a importar: dados iguais':'Importar')+'</button></div>';
+ openInfo('Conferir importação',html);$('importCancel').onclick=closeInfo;$('importGo').onclick=applyImport;
+ document.querySelectorAll('[name=importMode]').forEach(e=>e.onchange=()=>{if(busy)return;pending.mode=e.value;reviewImport();document.querySelector('[name=importMode]:checked').focus()});
+}
+async function applyImport(){
+ if(busy||!pending?.plan||pending.plan.errors.length)return;const x=pending.plan;
+ if(x.removes&&!confirm('Esta importação remove '+x.removes+(x.removes===1?' registro que não está':' registros que não estão')+' no arquivo. Continuar?'))return;
+ lock(true);const base=data;
+ try{
+  if(T.TABS.some(t=>base[t].length))saveWorkbook(base,'Omni_Ads_Antes_da_importacao_'+moment());
+  data=mode==='google'?await store.apply(base,x.next):x.next;pending=null;lock(false);closeInfo();$('clearFilters').click();
+  notify('Importação concluída. '+totals()+(mode==='demo'?' (demonstração, temporário)':''));
+ }catch(e){lock(false);closeInfo();pending=null;onFail(e)}finally{lock(false)}
+}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});$('installBtn').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else alert('No Chrome ou Edge, abra o menu do navegador e procure Instalar aplicativo. No iPhone, em Safari, use Compartilhar > Adicionar à Tela de Início.')};
 if('serviceWorker' in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn));
 render();

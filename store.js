@@ -53,6 +53,27 @@ class Store{
   if(original)await this.api(API+'/'+this.id+'/values/'+encodeURIComponent(range)+'?valueInputOption=RAW','PUT',{values});
   else await this.api(API+'/'+this.id+'/values/'+encodeURIComponent(range)+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{values});
  }
+ /* Importação: grava todas as abas em um único pedido ao Google, que aceita tudo ou nada. */
+ async apply(base,next){
+  const tabs=Object.keys(schema),same=(tab,a,b)=>schema[tab].every(k=>norm(a[k])===norm(b[k])),equal=(a,b)=>tabs.every(t=>{const m=new Map(b[t].map(r=>[norm(r.id),r]));return a[t].length===b[t].length&&a[t].every(r=>m.has(norm(r.id))&&same(t,r,m.get(norm(r.id))))});
+  await this.load();if(!equal(base,this.data))throw Error('Os dados mudaram em outro aparelho depois da conferência. Nada foi gravado. Sincronize e importe novamente.');
+  const meta=await this.details(),updates=[],requests=[];
+  for(const tab of tabs){
+   const width=schema[tab].length,last=col(width),rows=new Map(this.data[tab].map(r=>[norm(r.id),r])),keep=new Set(next[tab].map(r=>norm(r.id))),line=r=>schema[tab].map(k=>r[k]??''),fresh=[];
+   for(const r of next[tab]){const o=rows.get(norm(r.id));if(!o)fresh.push(line(r));else if(!same(tab,o,r))updates.push({range:addr(tab,'A'+o._row+':'+last+o._row),values:[line(r)]})}
+   for(const o of this.data[tab])if(!keep.has(norm(o.id)))updates.push({range:addr(tab,'A'+o._row+':'+last+o._row),values:[Array(width).fill('')]});
+   if(fresh.length){
+    const start=Math.max(1,...this.data[tab].map(r=>r._row))+1,end=start+fresh.length-1,p=meta.sheets.find(s=>s.properties.title===tab).properties,missing=end-p.gridProperties.rowCount;
+    if(missing>0)requests.push({appendDimension:{sheetId:p.sheetId,dimension:'ROWS',length:missing+200}});
+    updates.push({range:addr(tab,'A'+start+':'+last+end),values:fresh});
+   }
+  }
+  if(requests.length)await this.api(API+'/'+this.id+':batchUpdate','POST',{requests});
+  if(updates.length)await this.api(API+'/'+this.id+'/values:batchUpdate','POST',{valueInputOption:'RAW',data:updates});
+  let saved;try{saved=await this.load()}catch(e){const x=Error('Os dados foram gravados, mas a conferência final falhou. Clique em Sincronizar. '+e.message);x.status=e.status;throw x}
+  if(!equal(next,saved))throw Error('A gravação terminou, mas a planilha ficou diferente do arquivo. Clique em Sincronizar, confira e, se preciso, importe a cópia baixada antes da importação.');
+  return saved;
+ }
  async remove(tab,original){
   await this.load();const found=this.data[tab].find(r=>r.id===original.id);
   if(!found||schema[tab].some(k=>norm(found[k])!==norm(original[k])))throw Error('Registro alterado. Sincronize primeiro.');

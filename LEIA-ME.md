@@ -1,16 +1,26 @@
-# Omni Ads V4.2 — receita sessão e produto, totais e CAC explicado
+# Omni Ads V4.3 — exportar e importar todos os dados
 
 ## Subir no GitHub
 
 No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos para a raiz, todos juntos:
+- transfer.js (novo)
 - index.html
 - app.js
-- model.js
+- store.js
 - reports.js
 - sw.js
 - LEIA-ME.md
 
-O fundo-oficial.jpg já está publicado. Não envie CNAME.txt nem as pastas _backup. OAuth e planilha não mudam. A barra lateral deve mostrar OMNI ADS · V4.2; se aparecer a versão antiga, use Ctrl+F5.
+Não envie CNAME.txt nem as pastas _backup. OAuth e estrutura da planilha não mudam. A barra lateral deve mostrar OMNI ADS · V4.3; se aparecer a versão antiga, use Ctrl+F5.
+
+## O que mudou na V4.3
+
+- Configurações > Exportar todos os dados: Excel com Sessões e produtos, Campanhas e Lançamentos, todos os campos e IDs, sem depender dos filtros.
+- Configurações > Importar planilha: aceita o arquivo exportado, o modelo preenchido, o backup JSON e a planilha "Omni Ads — Dados" baixada do Google como .xlsx.
+- "Atualizar e acrescentar" mantém o que não está no arquivo. "Substituir tudo" deixa os dados iguais aos do arquivo.
+- Antes de gravar: conferência com novos, alterados, removidos, totais e erros por linha. Com erro, nada é gravado.
+- Antes de gravar, uma cópia dos dados atuais é baixada. A gravação é feita em um único pedido ao Google e conferida em seguida.
+- Baixar modelo em branco: listas de opções e instruções de preenchimento.
 
 ## O que mudou na V4.2
 
