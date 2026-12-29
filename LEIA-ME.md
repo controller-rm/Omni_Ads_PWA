@@ -1,17 +1,25 @@
-# Omni Ads V4.1.2 — lançamento diário curto
+# Omni Ads V4.2 — receita sessão e produto, totais e CAC explicado
 
 ## Subir no GitHub
 
 No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos para a raiz, todos juntos:
-- fundo-oficial.jpg (novo)
-- index.html (substituir)
-- app.js (substituir)
-- sw.js (substituir)
-- LEIA-ME.md (substituir)
+- index.html
+- app.js
+- model.js
+- reports.js
+- sw.js
+- LEIA-ME.md
 
-Os demais arquivos não mudaram. O CNAME do GitHub já está correto; não envie CNAME.txt. Nenhuma alteração de OAuth ou planilha é necessária.
+O fundo-oficial.jpg já está publicado. Não envie CNAME.txt nem as pastas _backup. OAuth e planilha não mudam. A barra lateral deve mostrar OMNI ADS · V4.2; se aparecer a versão antiga, use Ctrl+F5.
 
-Aguarde o GitHub Pages concluir a publicação e abra o site. A barra lateral deve mostrar OMNI ADS · V4.1.2. Se a versão antiga ainda aparecer, use Ctrl+F5.
+## O que mudou na V4.2
+
+- Receita sessão: vendas de campanhas com objetivo "Venda de sessões" e receita de sessões dos registros V3.
+- Receita produto: vendas das demais campanhas, planos/pacotes/produtos comprados depois da sessão (coluna receitaAdicional) e pacotes dos registros V3. Sessão + produto = receita total.
+- Lançamentos: busca sem acento, total por coluna, linhas com conversão em verde, dois cliques para editar e botões sempre visíveis.
+- Filtro Sessão / produto usa o nome atual do cadastro. Registros sem produto usam o da campanha, só na tela.
+- CAC = investimento ÷ novos clientes. Dia sem venda e em branco vale zero; venda sem novos clientes informados é listada como pendência.
+- Dados detalhados e explicações de ROAS, ROI e CAC abrem em janela.
 
 ## O que mudou na V4.1.2
 

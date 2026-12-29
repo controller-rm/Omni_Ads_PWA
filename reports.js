@@ -9,15 +9,15 @@ const count=v=>v===null?'—':v.toLocaleString('pt-BR');
 const pct=v=>v===null?'—':v.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1});
 const percentWidth=(value,max)=>Math.max(0,Math.min(100,max>0?100*value/max:0));
 const titleDesc={
- channel:['Por canal','Onde a mídia gera mais receita?','Investimento e receita atribuída, lado a lado.'],
- product:['Por produto','De onde vem a receita?','Oferta inicial, vendas posteriores e histórico sem detalhamento. As vendas posteriores são atribuídas ao produto da campanha de origem.'],
- campaign:['Por campanha','Qual campanha gera saldo positivo?','Receita atribuída menos investimento. Não é lucro líquido.'],
+ channel:['Por canal','Onde a mídia gera mais receita?','Investimento e receita total, lado a lado.'],
+ product:['Por sessão / produto','De onde vem a receita?','Receita de sessões e de produtos (planos, pacotes e outros), somada na sessão ou produto anunciado pela campanha.'],
+ campaign:['Por campanha','Qual campanha gera saldo positivo?','Receita total menos investimento. Não é lucro líquido.'],
  route:['Por destino','Qual caminho tem melhor retorno?','ROAS; a linha pontilhada em 1x representa o equilíbrio da mídia.']
 };
 const keys=['channel','product','campaign','route'];
 function groups(rows,key){
  const g=new Map();for(const r of rows){let k=r[key]||'Não informado';if(!g.has(k))g.set(k,[]);g.get(k).push(r)}
- return [...g].map(([name,rs])=>{const s=M.stats(rs),initial=M.sum(rs,'initial'),additional=M.sum(rs,'additional');return {name,...s,initial,additional,legacy:M.sum(rs.filter(r=>!M.isNew(r)),'revenue'),entries:rs.length}});
+ return [...g].map(([name,rs])=>{return {name,...M.stats(rs),entries:rs.length}});
 }
 function sorted(rows,k){const a=groups(rows,k);const key={channel:'spend',product:'revenue',campaign:'result',route:'roas'}[k];return a.sort((a,b)=>(b[key]??-Infinity)-(a[key]??-Infinity)||a.name.localeCompare(b.name,'pt-BR'))}
 function bar(label,value,max,cls='',format=brl,marker=null){
@@ -25,9 +25,11 @@ function bar(label,value,max,cls='',format=brl,marker=null){
 }
 function item(name,html){return '<div class="analysis-item"><div class="analysis-name">'+esc(name)+'</div>'+html+'</div>'}
 function legend(items){return '<div class="analysis-legend">'+items.map(([color,label])=>'<span><i style="background:'+color+'"></i>'+esc(label)+'</span>').join('')+'</div>'}
-function detailTable(key,rs){
- const heads=key==='product'?['Produto','Receita oferta','Vendas posteriores','Legado','Receita total']:key==='route'?['Destino','Investimento','Receita','ROAS','CAC']:key==='campaign'?['Campanha','Investimento','Receita','Resultado','ROAS']:['Canal','Investimento','Receita','Resultado','ROAS','CAC'];
- return '<div class="table-wrap"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>'<tr>'+[esc(r.name),...(key==='product'?[brl(r.initial),brl(r.additional),brl(r.legacy),brl(r.revenue)]:key==='route'?[brl(r.spend),brl(r.revenue),mult(r.roas),brl(r.cac)]:key==='campaign'?[brl(r.spend),brl(r.revenue),brl(r.result),mult(r.roas)]:[brl(r.spend),brl(r.revenue),brl(r.result),mult(r.roas),brl(r.cac)])].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+function detailTable(key,rs,total){
+ const first={channel:'Canal',product:'Sessão / produto',campaign:'Campanha',route:'Destino'}[key];
+ const line=r=>[brl(r.spend),brl(r.sessionRev),brl(r.productRev),brl(r.revenue),'<span class="'+(r.result<0?'negative':'')+'">'+brl(r.result)+'</span>',mult(r.roas),pct(r.roi),count(r.customers),brl(r.cac)];
+ const tr=(name,r)=>'<tr><td>'+esc(name)+'</td>'+line(r).map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+ return '<div class="table-wrap"><table><thead><tr>'+[first,'Investimento','Receita sessão','Receita produto','Receita total','Resultado','ROAS','ROI','Novos clientes','CAC'].map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>tr(r.name,r)).join('')+'</tbody><tfoot>'+tr('Total',total)+'</tfoot></table></div>'
 }
 function analysis(rows){
  return keys.map(key=>{
@@ -36,14 +38,14 @@ function analysis(rows){
  if(rs.length){
   if(key==='channel'){
    const max=Math.max(1,...rs.flatMap(r=>[r.spend,r.revenue]));const top=rs.slice().sort((a,b)=>b.revenue-a.revenue)[0];
-   highlight='<small>Maior receita atribuída</small><span>'+esc(top.name)+'</span><strong>'+brl(top.revenue)+'</strong>';
+   highlight='<small>Maior receita</small><span>'+esc(top.name)+'</span><strong>'+brl(top.revenue)+'</strong>';
    body=rs.map(r=>item(r.name,bar('Investimento',r.spend,max,'gold')+bar('Receita',r.revenue,max))).join('');
    leg=legend([['#c59b57','Investimento'],['#137d70','Receita']]);
   }else if(key==='product'){
    const max=Math.max(1,...rs.map(r=>r.revenue)),top=rs[0];
-   highlight='<small>Maior receita atribuída</small><span>'+esc(top.name)+'</span><strong>'+brl(top.revenue)+'</strong>';
-   body=rs.map(r=>item(r.name+' · '+brl(r.revenue),'<div class="analysis-stack">'+[[r.initial,'#137d70'],[r.additional,'#507d9e'],[r.legacy,'#8b9d97']].map(([v,c])=>'<i style="width:'+percentWidth(v,max)+'%;background:'+c+'"></i>').join('')+'</div><div class="analysis-segments"><span>Oferta <b>'+brl(r.initial)+'</b></span><span>Posteriores <b>'+brl(r.additional)+'</b></span>'+(r.legacy!==0?'<span>Legado <b>'+brl(r.legacy)+'</b></span>':'')+'</div>')).join('');
-   leg=legend([['#137d70','Oferta'],['#507d9e','Vendas posteriores'],['#8b9d97','Histórico V3']]);
+   highlight='<small>Maior receita</small><span>'+esc(top.name)+'</span><strong>'+brl(top.revenue)+'</strong>';
+   body=rs.map(r=>item(r.name+' · '+brl(r.revenue),'<div class="analysis-stack">'+[[r.sessionRev,'#137d70'],[r.productRev,'#507d9e']].map(([v,c])=>'<i style="width:'+percentWidth(v,max)+'%;background:'+c+'"></i>').join('')+'</div><div class="analysis-segments"><span>Sessão <b>'+brl(r.sessionRev)+'</b></span><span>Produto <b>'+brl(r.productRev)+'</b></span></div>')).join('');
+   leg=legend([['#137d70','Receita sessão'],['#507d9e','Receita produto']]);
   }else if(key==='campaign'){
    const max=Math.max(1,...rs.map(r=>Math.abs(r.result))),top=rs[0];
    highlight='<small>Maior saldo após mídia</small><span>'+esc(top.name)+'</span><strong style="color:'+(top.result<0?'#a64040':'#146b5b')+'">'+brl(top.result)+'</strong>';
@@ -56,7 +58,7 @@ function analysis(rows){
    leg=legend([['#ba5958','Abaixo de 1x'],['#137d70','1x ou mais'],['#805f2e','Equilíbrio de mídia: 1x']]);
   }
  }
- return '<article class="card analysis-card"><header><h2>'+title+'</h2><p class="analysis-question"><b>'+question+'</b><br>'+sub+'</p></header>'+(rs.length?'<div class="analysis-highlight">'+highlight+'</div>'+leg+'<div class="analysis-bars">'+body+'</div><details class="analysis-detail"><summary>Ver dados detalhados ('+rs.length+')</summary>'+detailTable(key,rs)+'</details>':'<div class="empty">Nenhum lançamento no filtro selecionado.</div>')+'</article>'
+ return '<article class="card analysis-card"><header><h2>'+title+'</h2><p class="analysis-question"><b>'+question+'</b><br>'+sub+'</p></header>'+(rs.length?'<div class="analysis-highlight">'+highlight+'</div>'+leg+'<div class="analysis-bars">'+body+'</div><button type="button" class="btn small analysis-open" data-detail="'+key+'">Ver dados detalhados ('+rs.length+')</button><div class="report-print-only">'+detailTable(key,rs,M.stats(rows))+'</div>':'<div class="empty">Nenhum lançamento no filtro selecionado.</div>')+'</article>'
  }).join('');
 }
 /* XLSX: Office Open XML com ZIP sem compressão, células numéricas e sem fórmulas externas. */
@@ -104,5 +106,5 @@ function xlsx(sheets){
  ...sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',worksheet(s)])
  ];return zip(files);
 }
-root.OmniReports={analysis,groups,sorted,xlsx};
+root.OmniReports={titleDesc,detailTable,analysis,groups,sorted,xlsx};
 })(typeof window==='undefined'?globalThis:window);
