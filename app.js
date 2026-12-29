@@ -59,7 +59,7 @@ function refreshPeriod(){
  const a=$('fromDate').value,b=$('toDate').value,name=PERIODS.find(p=>p[0]===period)?.[1]||'Personalizado';
  $('periodText').innerHTML='<b>'+name+'</b><small>'+(a?a===b?showDate(a):showDate(a)+' a '+showDate(b):'Todos os lançamentos')+'</small>';
 }
-function setPeriod(k,a='',b=''){period=k;if(k==='custom'){$('fromDate').value=a;$('toDate').value=b}}
+function setPeriod(k,a='',b=''){period=k;chartMode='';if(k==='custom'){$('fromDate').value=a;$('toDate').value=b}}
 function drawPeriod(focus){
  const months=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],now=day(),years=[...data.Lancamentos.map(r=>Number(String(r.data).slice(0,4))).filter(y=>y>=2000&&y<=2100),Number(now.slice(0,4))+1,Number(now.slice(0,4))-2,Number(draft.from.view.slice(0,4)),Number(draft.to.view.slice(0,4))],lo=Math.min(...years),hi=Math.max(...years);
  $('periodPreset').value=draft.key;
@@ -104,6 +104,30 @@ function table(head,rows,tab,ids){return '<table><thead><tr>'+head.map(x=>'<th s
 const btns=(tab,id)=>'<button class="btn small" data-edit="'+tab+'" data-id="'+esc(id)+'">Editar</button> <button class="btn small danger" data-delete="'+tab+'" data-id="'+esc(id)+'">Excluir</button>';
 function grouped(rows,key){let g=new Map();rows.forEach(r=>{let k=r[key]||'Não informado';if(!g.has(k))g.set(k,[]);g.get(k).push(r)});return [...g]}
 function groupFunnels(rows){let g=new Map();for(const r of rows){let k=JSON.stringify([r.route,r.goal]);if(!g.has(k))g.set(k,[]);g.get(k).push(r)}return [...g]}
+/* Gráfico: soma sempre todos os lançamentos do filtro, como os cards. Sem escolha, o agrupamento segue a quantidade de dias. */
+let chartMode='';
+function chartGroups(rows,mode){
+ const short=v=>v.slice(8)+'/'+v.slice(5,7),from=$('fromDate').value,to=$('toDate').value,names=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],g=new Map();
+ for(const r of rows){
+  const d=String(r.data);let k=d;
+  if(mode==='month')k=d.slice(0,7);if(mode==='week'){const [y,m,q]=d.split('-').map(Number);k=isoDate(y,m-1,q-new Date(Date.UTC(y,m-1,q)).getUTCDay())}
+  if(!g.has(k))g.set(k,[]);g.get(k).push(r);
+ }
+ return [...g].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,rs])=>{
+  let label=short(k);if(mode==='month')label=names[Number(k.slice(5,7))-1]+'/'+k.slice(2,4);
+  if(mode==='week'){const [y,m,q]=k.split('-').map(Number);let a=k,b=isoDate(y,m-1,q+6);if(from&&a<from)a=from;if(to&&b>to)b=to;label=a===b?short(a):a.slice(0,7)===b.slice(0,7)?a.slice(8)+' a '+short(b):short(a)+' a '+short(b)}
+  return {label,revenue:sum(rs,'revenue'),spend:sum(rs,'investimento')};
+ });
+}
+function renderChart(rows,s){
+ const days=new Set(rows.map(r=>r.data)).size,phone=matchMedia('(max-width:700px)').matches,mode=chartMode||(days<=(phone?8:31)?'day':days<=200?'week':'month'),list=chartGroups(rows,mode),max=Math.max(1,...list.flatMap(x=>[x.revenue,x.spend]));
+ const slot=(v,cls)=>'<div class="bar-slot"><span class="bar-value '+(v?cls:'none')+'">'+(v?brl(v):'0')+'</span><div class="bar '+cls+'" style="--v:'+v/max+'"'+(v?'':' hidden')+'></div></div>';
+ $('chart').innerHTML=list.length?list.map(x=>'<div class="bar-col"><div class="bar-pair">'+slot(x.revenue,'')+slot(x.spend,'cost')+'</div><div class="bar-label">'+esc(x.label)+'</div></div>').join(''):'<div class="empty">Nenhum lançamento no período selecionado.</div>';
+ $('chartNote').textContent=(days===1?'1 dia com registro':days+' dias com registros')+' no período. A soma das barras é igual à dos cards.';
+ $('chartRevenue').textContent=brl(s.revenue);$('chartSpend').textContent=brl(s.spend);
+ document.querySelectorAll('#chartMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+}
+$('chartMode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||busy)return;chartMode=b.dataset.mode;const rows=filtered();renderChart(rows,stats(rows))};
 function render(){refreshPeriod();
  let base=all();updateFilter('filterCampaign',data.Campanhas.map(c=>[c.id,c.nome]));updateFilter('filterChannel',unique(base,'channel'));updateFilter('filterProduct',productOptions(base));let rows=filtered(),s=stats(rows);
  const uS=sum(rows,'unitsSession'),uP=sum(rows,'unitsProduct'),noQty=rows.filter(r=>r.unitsMissing).length,unit=(v,a,b)=>num(v)+' '+(v===1?a:b);
@@ -115,8 +139,7 @@ function render(){refreshPeriod();
  const subCost=(rs,k)=>complete(rs,k)?rate(sum(rs,'investimento'),sum(rs,k)):null;
  const uniform=groupFunnels(rows).length===1&&rows[0]?.route!=='Histórico V3';
  $('metrics').innerHTML=[['CPC · custo por clique',brl(s.cpc)],['CPL · custo por lead (contato)',brl(subCost(leads,'leads'))],['Custo por conversa no WhatsApp',brl(subCost(whats,'conversas'))],['CPA · custo por conversão',brl(uniform?s.cpa:null)],['Ticket médio por venda da campanha',brl(s.ticket)]].map(([l,v])=>'<div class="metric-row"><span>'+l+'</span><b>'+v+'</b></div>').join('')+'<p class="mini">O traço (—) indica que falta informação em algum lançamento, ou que o CPA mistura campanhas com objetivos diferentes.</p>';
- let days=grouped(rows,'data').sort((a,b)=>a[0].localeCompare(b[0])).slice(-12),max=Math.max(1,...days.flatMap(([d,rs])=>[sum(rs,'investimento'),sum(rs,'revenue')]));
- $('chart').innerHTML=days.length?days.map(([d,rs])=>{let a=sum(rs,'revenue'),b=sum(rs,'investimento');return '<div class="bar-col"><div class="bar-pair"><div class="bar" title="Receita: '+brl(a)+'" style="height:'+100*a/max+'%"></div><div class="bar cost" title="Investimento: '+brl(b)+'" style="height:'+100*b/max+'%"></div></div><div class="bar-label">'+esc(d.slice(8)+'/'+d.slice(5,7))+'</div></div>'}).join(''):'<div class="empty">Cadastre um lançamento para visualizar o gráfico.</div>';
+ renderChart(rows,s);
  $('printDaily').innerHTML=table(['Data','Investimento','Receita total','Resultado após mídia','ROAS'],grouped(rows,'data').sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).map(([d,rs])=>{const t=stats(rs);return [esc(String(d).split('-').reverse().join('/')),brl(t.spend),brl(t.revenue),brl(t.result),mult(t.roas)]}));
  $('budgets').innerHTML=table(['Campanha','Previsto total','Realizado total','Saldo','Execução'],data.Campanhas.filter(c=>!$('filterCampaign').value||c.id===$('filterCampaign').value).map(c=>{const r=base.filter(x=>x.campanhaId===c.id),spent=sum(r,'investimento'),budget=n(c.orcamento),p=rate(spent,budget);return [esc(c.nome),known(c.orcamento)?brl(budget):'—',brl(spent),known(c.orcamento)?(budget-spent<0?'<b class="negative">'+brl(budget-spent)+'</b>':brl(budget-spent)):'—',pct(p)+'<div class="budget-progress"><i'+((p||0)>1?' class="over"':'')+' style="width:'+Math.min(100,(p||0)*100)+'%"></i></div>']}));
  $('campaignTable').innerHTML=table(['Campanha','Canal','Destino','Objetivo','Sessão / produto','Preço','Orçamento','Status','Ações'],data.Campanhas.map(c=>[esc(c.nome),esc(c.canal),esc(c.destino||'A configurar'),esc(c.objetivo),esc(product(c.produtoId)?.nome||'—'),known(c.precoOferta)?brl(c.precoOferta):'—',known(c.orcamento)?brl(c.orcamento):'—','<span class="tag">'+esc(c.status)+'</span>',btns('Campanhas',c.id)]),'Campanhas',data.Campanhas.map(c=>c.id));
@@ -352,7 +375,7 @@ function reportWorkbook(tab){
   const daily=reportSheet('Evolução diária',[c('Data','date'),c('Investimento','money'),c('Receita','money'),c('Resultado após mídia','money'),c('ROAS','ratio')],grouped(rows,'data').sort((a,b)=>a[0].localeCompare(b[0])).map(([d,rs])=>{let t=stats(rs);return [d,t.spend,t.revenue,t.result,t.roas]}));
   const base=all();
   const budget=reportSheet('Orçamento total',[c('Campanha'),c('Previsto total','money'),c('Realizado total','money'),c('Saldo','money'),c('Execução','pct')],data.Campanhas.filter(c=>!$('filterCampaign').value||c.id===$('filterCampaign').value).map(c=>{const spent=sum(base.filter(x=>x.campanhaId===c.id),'investimento'),b=known(c.orcamento)?n(c.orcamento):null;return [c.nome,b,spent,b===null?null:round(b-spent),rate(spent,b??0)]}));
-  context.rows.push(['Orçamento total','Considera todos os lançamentos da campanha, independentemente do período, canal e produto filtrados.'],['Evolução diária','Excel contém todos os dias do filtro; o gráfico da tela mostra até 12 dias.']);
+  context.rows.push(['Orçamento total','Considera todos os lançamentos da campanha, independentemente do período, canal e produto filtrados.'],['Evolução diária','Contém todos os dias do filtro, como o gráfico da tela.']);
   return [context,summary,indicators,daily,budget,detail];
  }
  const analyses=[['channel','Por canal'],['product','Por sessão ou produto'],['campaign','Por campanha'],['route','Por destino']].map(([k,name])=>reportSheet(name,[c(name.slice(4)),c('Investimento','money'),c('Receita sessão','money'),c('Receita produto','money'),c('Receita total','money'),c('Resultado após mídia','money'),c('ROAS','ratio'),c('CAC','money'),c('Novos clientes','number'),c('Lançamentos','number')],OmniReports.sorted(rows,k).map(g=>[g.name,g.spend,g.sessionRev,g.productRev,g.revenue,g.result,g.roas,g.cac,g.customers,g.entries])));

@@ -1,17 +1,21 @@
-# Omni Ads V4.6 — novos clientes em branco conta como 0
+# Omni Ads V4.7 — gráfico do período inteiro, com valores
 
 ## Subir no GitHub
 
 No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos para a raiz, todos juntos:
 - index.html
 - app.js
-- model.js
-- reports.js
-- transfer.js
 - sw.js
 - LEIA-ME.md
 
-Os demais arquivos não mudaram. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.6; se aparecer a versão antiga, use Ctrl+F5.
+Os demais arquivos não mudaram desde a V4.6. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.7; se aparecer a versão antiga, use Ctrl+F5.
+
+## O que mudou na V4.7
+
+- Investimento × receita total mostra todos os dias do período filtrado (antes, só os últimos 12). A soma das barras é igual à dos cards.
+- Valores visíveis em cada barra, na tela e no PDF.
+- Opção de agrupar por Dia, Semana (domingo a sábado) ou Mês.
+- O gráfico ocupa a largura toda; Indicadores comerciais ficam logo abaixo.
 
 ## O que mudou na V4.6
 
