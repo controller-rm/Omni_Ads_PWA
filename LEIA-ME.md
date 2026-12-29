@@ -1,14 +1,23 @@
-# Omni Ads V4.4 — período em calendário
+# Omni Ads V4.5 — novos clientes e CAC sempre visíveis
 
 ## Subir no GitHub
 
 No repositório controller-rm/Omni_Ads_PWA, branch main, envie estes arquivos para a raiz, todos juntos:
 - index.html
 - app.js
+- model.js
+- reports.js
 - sw.js
 - LEIA-ME.md
 
-Os demais arquivos não mudaram desde a V4.3. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.4; se aparecer a versão antiga, use Ctrl+F5.
+Os demais arquivos não mudaram. Não envie CNAME.txt nem as pastas _backup. A barra lateral deve mostrar OMNI ADS · V4.5; se aparecer a versão antiga, use Ctrl+F5.
+
+## O que mudou na V4.5
+
+- Os cards Novos clientes e CAC mostram o que já foi informado, mesmo com lançamentos pendentes. Nesse caso, a soma é parcial e o CAC é o valor máximo.
+- Lançamentos: coluna Novos clientes com sinal (verde = houve, contorno = zero informado, amarelo = falta informar, traço = dia sem venda), total e filtro.
+- "Falta informar" abre o lançamento direto no campo.
+- Receita de produto com quantidade zero passa a ser contada como lançamento sem quantidade.
 
 ## O que mudou na V4.4
 
